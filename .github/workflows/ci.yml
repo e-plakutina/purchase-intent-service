@@ -67,16 +67,16 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - uses: helm/kind-action@v1
-        with: {cluster_name: ci} # потом надо избавиться от этого !TODO
+        with: {cluster_name: ci} # потом надо избавиться от этого (мы разворачиваем kubernetes-кластер внутри CI пайплайна) !TODO
 
       - name: образ в кластер
         run: |
           docker pull "$IMAGE"
-          kind load docker-image "$IMAGE" --name cli
+          kind load docker-image "$IMAGE" --name ci
 
       - name: подтягиваем секреты
         env:
-          DB_PASSWORD: $ {{ secrets.DB_PASSWORD }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
         run: |
           kubectl create secret generic purchase-intent-secrets \
           --from-literal=POSTGRES_PASSWORD="$DB_PASSWORD" \
@@ -99,8 +99,8 @@ jobs:
           sleep 5
           
           curl --fail -s localhost:8080/health; echo
-          curl --fail -s localhost:8080/v1/predict \
-            -H "Content-Type: application/json" -d @request.json; echo # возможно здесь надо добавить папку, в которой лежит json !TODO
+          curl --fail -s -X POST localhost:8080/v1/predict \
+            -H "Content-Type: application/json" -d @examples/request.json; echo
           
           sleep 2
           
