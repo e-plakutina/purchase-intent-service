@@ -20,7 +20,7 @@ spec:
             - containerPort: 8000
           envFrom:
             - configMapRef: {name: purchase-intent-config}
-            - secretRef: {name: purchase-intent-service-service}
+            - secretRef: {name: purchase-intent-secrets}
           startupProbe:
             httpGet: {path: /health, port: 8000}
             failureThreshold: 30
