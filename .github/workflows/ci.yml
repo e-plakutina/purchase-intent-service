@@ -36,7 +36,7 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
-      - run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER}/purchase-intent-service/sha-${GITHUB_SHA}" >> $GITHUB_ENV
+      - run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER}/purchase-intent-service:sha-${GITHUB_SHA}" >> $GITHUB_ENV
       - uses: docker/login-action@v4
         with:
           registry: ghcr.io
@@ -98,14 +98,20 @@ jobs:
           kubectl port-forward svc/purchase-intent-service 8080:80 &
           sleep 5
           
-          curl --fail -s localhost:8080/health; echo
+          curl --fail -s localhost:8080/health | tee health.json; echo
+          python3 -c "import json; h=json.load(open('health.json')); assert h['model_path'] == 'artifacts/model.joblib', h"
+          
           curl --fail -s -X POST localhost:8080/v1/predict \
-            -H "Content-Type: application/json" -d @examples/request.json; echo
+            -H "Content-Type: application/json" -d @examples/request.json | tee pred.json; echo
+          
+          python3 -c "import json; r=json.load(open('pred.json')); assert 0 <= r['score'] <= 1, r"
+          
           
           sleep 2
           
+          RID=$(python3 -c "import json; print(json.load(open('pred.json'))['request_id'])")
           kubectl exec deploy/postgres -- psql -U postgres -d purchase_intent \
-            -tc "SELECT count(*) FROM predictions" | grep -q 1
+            -tAc "SELECT count(*) FROM predictions WHERE request_id = '$RID'" | grep -qx 1
 
       - name: диагностика
         if: failure()
