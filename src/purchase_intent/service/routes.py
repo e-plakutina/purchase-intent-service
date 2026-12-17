@@ -3,6 +3,7 @@ import time
 import pandas as pd
 from fastapi import APIRouter, HTTPException, Request
 
+from purchase_intent.config import settings
 from purchase_intent.service.schemas import (
     BatchFeatures,
     BatchItem,
@@ -19,6 +20,7 @@ def health(request: Request):
     return {
         "status": "ok",
         "model_version": getattr(request.app.state, "version", "unknown"),
+        "model_path": str(settings.model_path),
     }
 
 

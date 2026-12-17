@@ -4,11 +4,14 @@
 
 import pytest
 
+from purchase_intent.config import settings
+
 
 def test_health(client):
     r = client.get("/health")
     assert r.status_code == 200
     assert "model_version" in r.json()
+    assert r.json()["model_path"] == str(settings.model_path)
 
 
 def test_ready(client):
