@@ -11,6 +11,10 @@ class Settings(BaseSettings):
     database_url: str | None = None
     log_level: str = "INFO"
 
+    mlflow_tracking_uri: str = "http://mlflow.localhost"
+    model_name: str | None = None
+    model_alias: str = "champion"
+
     model_config = {"env_file": ".env"}
 
 
