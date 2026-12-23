@@ -13,7 +13,9 @@ dependencies = [
     "pandas",
     "scikit-learn",
     "joblib",
-    "numpy"
+    "numpy",
+    "mlflow-skinny>=3.16,<4",
+    "skops>=0.16.0",
 ]
 
 [dependency-groups]
