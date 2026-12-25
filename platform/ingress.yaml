@@ -47,3 +47,18 @@ spec:
             pathType: Prefix
             backend:
               service: {name: monitoring-grafana, port: {number: 80}}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: purchase-intent-service
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: purchase-intent.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: {name: purchase-intent-service, port: {number: 80}}
