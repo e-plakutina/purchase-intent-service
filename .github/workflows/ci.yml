@@ -108,21 +108,23 @@ jobs:
 
       - name: smoke
         run: |
+          set -euo pipefail
+          
           U="http://$KIND_CLUSTER-control-plane:30080"; H="Host: purchase-intent.localhost"
 
-          curl --fail -s --retry 5 --retry-all-errors -H "$H" $U/health | tee health.json; echo
+          curl --fail-with-body -sS --retry 5 --retry-all-errors -H "$H" $U/health | tee health.json; echo
           grep -q '"model_version":"purchase-intent-v' health.json
 
-          curl --fail -s -X POST -H "$H" $U/v1/predict \
-            -H "Content-Type: application/json" -d @examples/request.json | tee pred.json; echo
+          curl --fail-with-body -sS -X POST -H "$H" $U/v1/predict \
+            -H "Content-Type: application/json" --data-binary @examples/request.json | tee pred.json; echo
 
           sleep 2
+          
+          jq -e '(.score >= 0 and .score <= 1) and ((.purchase | type) == "boolean")' pred.json
 
-          RID=$(jq -r .request_id pred.json)
+          RID=$(jq -er '.request_id | select(type == "string" and length > 0)' pred.json)
           kubectl exec deploy/postgres -- psql -U postgres -d purchase_intent \
             -tAc "SELECT count(*) FROM predictions WHERE request_id = '$RID'" | grep -qx 1
-
-#          curl --fail -s -H "$H" $U/metrics | grep -q '^churn_model_info{version="purchase_intent-v'
 
       - name: диагностика
         if: failure()
