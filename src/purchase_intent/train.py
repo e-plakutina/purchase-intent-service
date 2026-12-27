@@ -1,17 +1,20 @@
 # !TODO - изменить для собственного обучения модели
 
-"""Обучение модели оттока: проверка данных, обучение, запись в MLflow, регистрация и гейт.
+"""Обучение модели намерения покупки: валидация данных, обучение, запись в MLflow, регистрация и гейт.
 
-  MLFLOW_TRACKING_URI=http://127.0.0.1:5000 uv run python -m purchase_intent.train
+Запуск:
+  MLFLOW_TRACKING_URI=http://mlflow.localhost uv run python -m purchase_intent.train
 
 Новая версия всегда получает алиас challenger. Алиас champion она получает, только если
-ROC-AUC на отложенной выборке лучше, чем у текущего champion (или champion ещё нет).
+PR-AUC на отложенной выборке лучше, чем у текущего champion на MIN_GAIN (или champion ещё нет).
 """
 
+import hashlib
 import json
 import os
 from pathlib import Path
 
+import matplotlib.pyplot as plt
 import mlflow
 import numpy as np
 import pandas as pd
@@ -21,7 +24,11 @@ from mlflow.exceptions import MlflowException
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.impute import SimpleImputer
-from sklearn.metrics import average_precision_score, roc_auc_score
+from sklearn.metrics import (
+    ConfusionMatrixDisplay,
+    average_precision_score,
+    roc_auc_score,
+)
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder
@@ -31,7 +38,7 @@ from purchase_intent.features import add_features
 DATA_PATH = Path(os.getenv("DATA_PATH", "data/online_shoppers_intention.csv"))
 MODEL_NAME = os.getenv("MODEL_NAME", "purchase-intent")
 EXPERIMENT = os.getenv("MLFLOW_EXPERIMENT", "purchase-intent-training")
-MIN_GAIN = float(os.getenv("GATE_MIN_GAIN", "0.0"))
+MIN_GAIN = float(os.getenv("GATE_MIN_GAIN", "0.005"))
 SEED = 42
 SKOPS_TRUSTED = [
     "numpy.dtype",
@@ -170,6 +177,7 @@ def champion_pr_auc(client: MlflowClient) -> tuple[str | None, float | None]:
 
 def main() -> dict:
     df = load_and_validate(DATA_PATH)
+    data_md5 = hashlib.md5(DATA_PATH.read_bytes()).hexdigest()
     features = FEATURES
     x_train, x_test, y_train, y_test = train_test_split(
         df[FEATURES], df[TARGET], test_size=0.2, stratify=df[TARGET], random_state=SEED
@@ -182,6 +190,7 @@ def main() -> dict:
     roc_auc = float(roc_auc_score(y_test, proba))
     # threshold = float(thresholds[recall[:-1] >= 0.70].max()) # !TODO сделать, чтобы обучение моделей производилось не по заранее заданному трешхолду, а по метрикам
     threshold = THRESHOLD
+    predicted = (proba >= threshold).astype(int)
 
     mlflow.set_experiment(EXPERIMENT)
     client = MlflowClient()
@@ -200,11 +209,26 @@ def main() -> dict:
                 "model": "HistGradientBoostingClassifier",
                 "seed": SEED,
                 "data": str(DATA_PATH),
+                "data_md5": data_md5,
                 "threshold": threshold,
             }
         )
         mlflow.log_metrics({"pr_auc": pr_auc, "roc_auc": roc_auc})
         mlflow.log_dict(metadata, "metadata.json")
+
+        fig, ax = plt.subplots(figsize=(6, 5))
+        ConfusionMatrixDisplay.from_predictions(
+            y_test,
+            predicted,
+            ax=ax,
+            display_labels=["no_purchase", "purchase"],
+            cmap="Blues",
+        )
+        ax.set_title(f"Confusion matrix, threshold={threshold}")
+
+        mlflow.log_figure(fig, "confusion_matrix.png")
+        plt.close(fig)
+
         info = mlflow.sklearn.log_model(
             pipeline,
             name="model",

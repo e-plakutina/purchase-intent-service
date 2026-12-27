@@ -16,6 +16,7 @@ dependencies = [
     "numpy",
     "mlflow-skinny>=3.16,<4",
     "skops>=0.16.0",
+    "matplotlib>=3.11.2,<4",
 ]
 
 [dependency-groups]
