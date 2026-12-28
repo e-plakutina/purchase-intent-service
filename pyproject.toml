@@ -28,7 +28,8 @@ dev = [
     "httpx2",
     "locust",
     "ruff",
-    "pre-commit"
+    "pre-commit",
+    "dvc>=3.68.0",
 ]
 notebooks = [
     "matplotlib>=3.11.2",
