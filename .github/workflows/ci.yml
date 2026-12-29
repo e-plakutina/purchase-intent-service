@@ -115,8 +115,11 @@ jobs:
           curl --fail-with-body -sS --retry 5 --retry-all-errors -H "$H" $U/health | tee health.json; echo
           grep -q '"model_version":"purchase-intent-v' health.json
 
-          curl --fail-with-body -sS -X POST -H "$H" $U/v1/predict \
-            -H "Content-Type: application/json" --data-binary @examples/request.json | tee pred.json; echo
+          curl --fail-with-body -sS \
+            --retry 5 --retry-all-errors --retry-delay 1 \
+            -X POST -H "$H" "$U/v1/predict" \
+            -H "Content-Type: application/json" \
+            --data-binary @examples/request.json | tee pred.json; echo
 
           sleep 2
           
